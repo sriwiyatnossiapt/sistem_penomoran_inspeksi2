@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Penomoran Inspeksi</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    /* ===== CSS (sama seperti sebelumnya) ===== */
+    body { background-color: #f0f2f5; overflow-x: hidden; }
+    .sidebar { background-color: #1e2a3a; width: 260px; height: 100vh; position: fixed; top: 0; left: 0; padding: 1.5rem 1rem; color: #fff; display: flex; flex-direction: column; transition: transform 0.3s; z-index: 1050; box-shadow: 2px 0 8px rgba(0,0,0,0.15); overflow-y: auto; }
+    .sidebar .brand { font-size: 1.25rem; font-weight: 700; border-bottom: 1px solid #3a4a5e; padding-bottom: 0.75rem; margin-bottom: 1.5rem; text-align: center; }
+    .sidebar .nav-link { color: #b0c4de; padding: 0.7rem 1rem; border-radius: 0.4rem; transition: background 0.2s, color 0.2s; text-decoration: none; display: block; cursor: pointer; }
+    .sidebar .nav-link:hover, .sidebar .nav-link.active { background-color: #2c3e56; color: #fff; }
+    .sidebar .nav-link i { margin-right: 0.75rem; width: 1.25rem; text-align: center; }
+    .sidebar .nav-link.spreadsheet-link { color: #2ecc71; }
+    .sidebar .nav-link.spreadsheet-link:hover { background-color: #27ae60; color: #fff; }
+    .sidebar .footer-text { margin-top: auto; padding-top: 0.75rem; border-top: 1px solid #3a4a5e; font-size: 0.75rem; color: #8a9aa8; text-align: center; }
+    .main-content { margin-left: 260px; padding: 2rem; min-height: 100vh; transition: margin-left 0.3s; }
+    .burger-btn { position: fixed; top: 1rem; left: 1rem; z-index: 1060; background: #1e2a3a; color: #fff; border: none; border-radius: 0.5rem; padding: 0.5rem 0.75rem; font-size: 1.5rem; cursor: pointer; display: none; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+    .burger-btn:hover { background: #2c3e56; }
+    @media (max-width: 768px) { .sidebar { width: 280px; transform: translateX(0); } .sidebar.sidebar-collapsed { transform: translateX(-100%); } .main-content { margin-left: 0 !important; padding: 1rem; width: 100%; } .burger-btn { display: block; } }
+    .card { border-radius: 1rem; border: none; box-shadow: 0 0.5rem 1.2rem rgba(0,0,0,0.06); }
+    .card-header { background: transparent; border-bottom: 1px solid #e9ecef; font-weight: 600; }
+    .form-label { font-weight: 500; margin-bottom: 0.25rem; }
+    .form-control, .form-select { border-radius: 0.5rem; border: 1px solid #ced4da; padding: 0.5rem 0.75rem; }
+    .form-control:focus, .form-select:focus { border-color: #0d6efd; box-shadow: 0 0 0 0.2rem rgba(13,110,253,0.2); }
+    .btn-primary { background-color: #0d6efd; border: none; padding: 0.6rem 1.5rem; font-weight: 500; border-radius: 0.5rem; }
+    .btn-primary:hover { background-color: #0b5ed7; }
+    .btn-outline-danger { border-radius: 0.5rem; }
+    .result-box { border-radius: 0.75rem; padding: 1rem 1.25rem; margin-top: 1.5rem; }
+    .result-box .nomor { font-size: 1.5rem; font-weight: 700; font-family: 'Courier New', monospace; background: #e9ecef; padding: 0.3rem 0.8rem; border-radius: 0.4rem; display: inline-block; cursor: pointer; }
+    .petugas-row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+    .petugas-row .form-select { flex: 1; }
+    .petugas-row .btn-remove { flex-shrink: 0; padding: 0.25rem 0.5rem; font-size: 0.8rem; }
+    #tambahPetugasBtn { margin-top: 0.5rem; }
+    @media (max-width: 576px) { .petugas-row { flex-wrap: wrap; } }
+    #renlakPage, #renlakObaPage { display: none; }
+    #renlakPage .table-responsive, #renlakObaPage .table-responsive { max-height: 65vh; overflow-y: auto; }
+    .table-renlak th { background-color: #1e2a3a; color: #fff; position: sticky; top: 0; z-index: 10; white-space: nowrap; }
+    .filter-group .form-select { min-width: 180px; }
+    @media (max-width: 768px) { .filter-group .form-select { min-width: 100%; margin-bottom: 0.5rem; } }
+    .table-renlak tbody tr { cursor: pointer; }
+    .table-renlak tbody tr:hover { background-color: #e9ecef; }
+  </style>
+</head>
+<body>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+    <div class="brand"><i class="fas fa-clipboard-list me-2"></i>Sistem Penomoran</div>
+    <nav class="nav flex-column">
+      <a href="#" class="nav-link active" id="navInput" data-page="form"><i class="fas fa-edit"></i> Input Data</a>
+      <a href="#" class="nav-link" id="navRenlak" data-page="renlak"><i class="fas fa-tasks"></i>Renlak DSK 2026</a>
+      <a href="#" class="nav-link" id="navRenlakOba" data-page="renlakOba"><i class="fas fa-file-alt"></i>Renlak D OBA 2026</a>
+      <a href="#" class="nav-link spreadsheet-link" id="navSpreadsheet" onclick="window.open('https://docs.google.com/spreadsheets/d/1zRrJUe2x6nO62HiEKX73mspp_OnCnna4_LgcoUmhSHs/edit?gid=0#gid=0','_blank')">
+        <i class="fas fa-table"></i> Buka Spreadsheet
+      </a>
+    </nav>
+    <div class="footer-text"><i class="fas fa-shield-alt me-1"></i> v1.0</div>
+  </div>
+
+  <!-- BURGER -->
+  <button class="burger-btn" id="burgerBtn" aria-label="Toggle sidebar">
+    <i class="fas fa-times"></i>
+  </button>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-content" id="mainContent">
+    <div class="container-fluid">
+
+      <!-- FORM PAGE -->
+      <div id="formPage">
+        <div class="row justify-content-center">
+          <div class="col-lg-9 col-xl-8">
+            <div class="card">
+              <div class="card-header"><h4 class="mb-0"><i class="fas fa-pen-alt me-2"></i>Formulir Inspeksi</h4></div>
+              <div class="card-body">
+                <form id="inspectionForm" onsubmit="submitForm(event)">
+                  <div class="row mb-3">
+                    <div class="col-12">
+                      <label for="timestampInput" class="form-label">Timestamp</label>
+                      <input type="text" id="timestampInput" readonly class="form-control bg-light text-secondary font-monospace">
+                    </div>
+                  </div>
+                  <div class="row mb-3">
+                    <div class="col-12">
+                      <label for="judulBeritaAcara" class="form-label">Nama sarana</label>
+                      <input type="text" id="judulBeritaAcara" required placeholder="dsk/doba case sensitive untuk update renlak..." class="form-control">
+                    </div>
+                  </div>
+                  <!-- TAMBAHAN: Dropdown Jenis Data dengan default "Lain-lain" -->
+                  <div class="row mb-3">
+                    <div class="col-md-6">
+                      <label for="jenisData" class="form-label">Jenis Data (untuk update renlak dsk/d-oba, selain itu pilih lain2) </label>
+                      <select id="jenisData" required class="form-select">
+                        <option value="lain" selected>Lain-lain</option>
+                        <option value="SK">SK (Suplemen Kesehatan)</option>
+                        <option value="OBA">OBA (Obat Bahan Alam)</option>
+                      </select>
+                    </div>
+                    <div class="col-md-6">
+                      <!-- kosong, bisa diisi nanti -->
+                    </div>
+                  </div>
+                  <!-- END TAMBAHAN -->
+                  <div class="row mb-3">
+                    <div class="col-md-6">
+                      <label for="jenisUsaha" class="form-label">Jenis Usaha</label>
+                      <select id="jenisUsaha" required class="form-select">
+                        <option value="" disabled selected>-- Pilih --</option>
+                        <option value="A">A: IOT dan atau IEBA</option>
+                        <option value="B">B: UKOT atau UMOT</option>
+                        <option value="C">C: IF Produksi OBA,OK dan atau SK</option>
+                        <option value="D">D: IP Produksi SK</option>
+                        <option value="F">F: IK Produksi SK</option>
+                        <option value="G">G: Importir OBA,OK dan atau SK</option>
+                        <option value="H">H: BUBP kontrak OBA,OK dan atau SK</option>
+                        <option value="I">I: PBOT dan atau PBF</option>
+                        <option value="J">J: Fasyankes, fasyanfar dan atau IFP</option>
+                        <option value="K">K: Pengecer</option>
+                      </select>
+                    </div>
+                    <div class="col-md-6">
+                      <label for="jenisInspeksi" class="form-label">Jenis Inspeksi</label>
+                      <select id="jenisInspeksi" required class="form-select">
+                        <option value="" disabled selected>-- Pilih --</option>
+                        <option value="ST">ST: sertifikasi/rekomendasi/fasber</option>
+                        <option value="RT">RT: Rutin</option>
+                        <option value="KG">KG: Kasus GMP</option>
+                        <option value="KN">KN: Kasus Non-GMP</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="row mb-3">
+                    <div class="col-md-6">
+                      <label for="metodeInspeksi" class="form-label">Metode Inspeksi</label>
+                      <select id="metodeInspeksi" required class="form-select">
+                        <option value="" disabled selected>-- Pilih --</option>
+                        <option value="OI">OI: Onsite Inspection</option>
+                        <option value="RI">RI: Remote Inspection</option>
+                        <option value="HI">HI: Hybrid Inspection</option>
+                      </select>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label">Nama Petugas</label>
+                      <div id="petugas-container"></div>
+                      <button type="button" id="tambahPetugasBtn" class="btn btn-sm btn-outline-primary mt-1">
+                        <i class="fas fa-plus me-1"></i>Tambah Petugas
+                      </button>
+                    </div>
+                  </div>
+                  <div class="d-grid gap-2 mt-4">
+                    <button type="submit" id="btnSubmit" class="btn btn-primary btn-lg">
+                      <i class="fas fa-save me-2"></i>Generate & Simpan Nomor
+                    </button>
+                  </div>
+                </form>
+                <div id="resultArea" class="result-box d-none">
+                  <p id="resultStatus" class="fw-bold mb-1"></p>
+                  <p id="resultDetail" class="nomor" title="Klik 2x untuk menyalin" ondblclick="navigator.clipboard.writeText(this.innerText); alert('Nomor disalin!');"></p>
+                  <p class="text-muted small mt-2"><i class="fas fa-copy me-1"></i>Klik 2× pada nomor untuk menyalin</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RENLAK DSK PAGE -->
+      <div id="renlakPage">
+        <div class="row">
+          <div class="col-12">
+            <div class="card">
+              <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+                <h4 class="mb-0"><i class="fas fa-tasks me-2"></i>Renlak Sarana SK (auto update)</h4>
+                <button class="btn btn-sm btn-outline-secondary" onclick="loadRenlakData()">
+                  <i class="fas fa-sync-alt me-1"></i> Refresh
+                </button>
+              </div>
+              <div class="card-body">
+                <div class="row g-2 mb-3 filter-group">
+                  <div class="col-md-3">
+                    <select id="filterLokasi" class="form-select" onchange="applyFilters()">
+                      <option value="">Semua Lokasi</option>
+                    </select>
+                  </div>
+                  <div class="col-md-3">
+                    <select id="filterTanggal" class="form-select" onchange="applyFilters()">
+                      <option value="all">Semua Status</option>
+                      <option value="ada">Sudah dilaksanakan</option>
+                      <option value="kosong">Belum dilaksanakan</option>
+                    </select>
+                  </div>
+                  <div class="col-md-2">
+                    <button class="btn btn-outline-danger btn-sm w-100" onclick="resetFilters()">
+                      <i class="fas fa-undo me-1"></i> Reset
+                    </button>
+                  </div>
+                  <div class="col-md-4 text-end text-muted small">
+                    <i class="fas fa-info-circle me-1"></i> Double-klik baris untuk isi form
+                  </div>
+                </div>
+
+                <div id="renlakLoading" class="text-center py-4">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                  </div>
+                  <p class="mt-2">Memuat data...</p>
+                </div>
+                <div id="renlakTableWrap" style="display:none;">
+                  <div class="table-responsive">
+                    <table class="table table-striped table-hover table-renlak" id="renlakTable">
+                      <thead>
+                        <tr>
+                          <th>No</th>
+                          <th>Sarana</th>
+                          <th>Alamat</th>
+                          <th>Lokasi</th>
+                          <th>Ranking</th>
+                          <th>Rencana</th>
+                          <th>Tanggal Realisasi Pelaksanaan</th>
+                          <th>Petugas</th>
+                          <th>Keterangan</th>
+                        </tr>
+                      </thead>
+                      <tbody id="renlakTableBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div id="renlakEmpty" style="display:none;" class="text-center py-4">
+                  <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                  <p class="text-muted">Belum ada data renlak.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RENLAK OBA PAGE -->
+      <div id="renlakObaPage">
+        <div class="row">
+          <div class="col-12">
+            <div class="card">
+              <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+                <h4 class="mb-0"><i class="fas fa-file-alt me-2"></i>Renlak Sarana OBA</h4>
+                <button class="btn btn-sm btn-outline-secondary" onclick="loadRenlakObaData()">
+                  <i class="fas fa-sync-alt me-1"></i> Refresh
+                </button>
+              </div>
+              <div class="card-body">
+                <div class="row g-2 mb-3 filter-group">
+                  <div class="col-md-3">
+                    <select id="filterLokasiOba" class="form-select" onchange="applyObaFilters()">
+                      <option value="">Semua Lokasi</option>
+                    </select>
+                  </div>
+                  <div class="col-md-3">
+                    <select id="filterTanggalOba" class="form-select" onchange="applyObaFilters()">
+                      <option value="all">Semua Status</option>
+                      <option value="ada">Sudah dilaksanakan</option>
+                      <option value="kosong">Belum dilaksanakan</option>
+                    </select>
+                  </div>
+                  <div class="col-md-2">
+                    <button class="btn btn-outline-danger btn-sm w-100" onclick="resetObaFilters()">
+                      <i class="fas fa-undo me-1"></i> Reset
+                    </button>
+                  </div>
+                  <div class="col-md-4 text-end text-muted small">
+                    <i class="fas fa-info-circle me-1"></i> Double-klik baris untuk isi form
+                  </div>
+                </div>
+
+                <div id="renlakObaLoading" class="text-center py-4">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                  </div>
+                  <p class="mt-2">Memuat data OBA...</p>
+                </div>
+                <div id="renlakObaTableWrap" style="display:none;">
+                  <div class="table-responsive">
+                    <table class="table table-striped table-hover table-renlak" id="renlakObaTable">
+                      <thead>
+                        <tr>
+                          <th>No</th>
+                          <th>Sarana</th>
+                          <th>Alamat</th>
+                          <th>Lokasi</th>
+                          <th>Ranking</th>
+                          <th>Rencana</th>
+                          <th>Tanggal Realisasi Pelaksanaan</th>
+                          <th>Petugas</th>
+                          <th>Keterangan</th>
+                        </tr>
+                      </thead>
+                      <tbody id="renlakObaTableBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div id="renlakObaEmpty" style="display:none;" class="text-center py-4">
+                  <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                  <p class="text-muted">Belum ada data renlak OBA.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // ===== TIMESTAMP =====
+    function updateTimestamp() {
+      const now = new Date();
+      document.getElementById('timestampInput').value = now.toLocaleString('id-ID');
+    }
+    updateTimestamp();
+
+    // ================================================================
+    //  KONFIGURASI SUPABASE
+    // ================================================================
+    const SUPABASE_URL = 'https://okaegbgupshbtikrsduh.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_hEemclnJE4NPlTApl8Rz3g_drc3KlEF';
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const TABLE_SK = 'renlak_sk2_2026';     // ganti jika nama tabel SK berbeda
+const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
+
+    const DUMMY_DATA = [
+      { sarana: 'Apotek Sehat', alamat: 'Jl. Contoh No.1', lokasi: 'Bandung', ranking: 'A', rencana: '-', tgl_realisasi_pelaksanaan: '2026-01-28', petugas: 'Leni', keterangan: 'NIE: SD081534251' },
+      { sarana: 'Klinik Pratama', alamat: 'Jl. Sehat No.2', lokasi: 'Jakarta', ranking: 'B', rencana: '-', tgl_realisasi_pelaksanaan: null, petugas: 'Mila', keterangan: '-' }
+    ];
+    let allData = [];
+    let allDataOba = [];
+
+    // ================================================================
+    //  LOAD DATA DSK
+    // ================================================================
+    async function loadRenlakData() {
+      const loading = document.getElementById('renlakLoading');
+      const tableWrap = document.getElementById('renlakTableWrap');
+      const emptyMsg = document.getElementById('renlakEmpty');
+
+      loading.style.display = 'block';
+      tableWrap.style.display = 'none';
+      emptyMsg.style.display = 'none';
+
+      try {
+        let { data, error } = await supabaseClient
+          .from(TABLE_SK)
+          .select('*')
+          .order('no', { ascending: false });
+
+        if (error) {
+          console.warn('Supabase error:', error.message);
+          allData = DUMMY_DATA;
+          alert('⚠️ Gagal mengambil data dari Supabase:\n' + error.message + '\nMenampilkan data dummy.');
+        } else if (!data || data.length === 0) {
+          allData = DUMMY_DATA;
+          alert('⚠️ Data kosong, menampilkan dummy.');
+        } else {
+          allData = data;
+          console.log('✅ Data DSK dari Supabase:', allData.length, 'baris');
+        }
+
+        const lokasiSet = new Set();
+        allData.forEach(row => {
+          let lokasi = row.lokasi || row.tempat_sampling;
+          if (lokasi && lokasi.trim() !== '') {
+            lokasiSet.add(lokasi);
+          }
+        });
+        const filterLokasi = document.getElementById('filterLokasi');
+        filterLokasi.innerHTML = '<option value="">Semua Lokasi</option>';
+        lokasiSet.forEach(l => {
+          const opt = document.createElement('option');
+          opt.value = l;
+          opt.textContent = l;
+          filterLokasi.appendChild(opt);
+        });
+        filterLokasi.value = '';
+
+        document.getElementById('filterTanggal').value = 'all';
+
+        renderTable(allData);
+        loading.style.display = 'none';
+        tableWrap.style.display = 'block';
+
+      } catch (err) {
+        loading.style.display = 'none';
+        alert('❌ Error: ' + err.message);
+        console.error(err);
+        allData = DUMMY_DATA;
+        renderTable(allData);
+        tableWrap.style.display = 'block';
+      }
+    }
+
+    // ================================================================
+    //  RENDER TABEL DSK
+    // ================================================================
+    function renderTable(data) {
+      const tbody = document.getElementById('renlakTableBody');
+      tbody.innerHTML = '';
+      if (!data || data.length === 0) {
+        document.getElementById('renlakEmpty').style.display = 'block';
+        document.getElementById('renlakTableWrap').style.display = 'none';
+        return;
+      }
+      data.forEach((row, index) => {
+        const tr = document.createElement('tr');
+        const sarana = row.sarana || row.nama_produk || '-';
+        const alamat = row.alamat || '-';
+        const lokasi = row.lokasi || row.tempat_sampling || '-';
+        const ranking = row.ranking || row.kategori || '-';
+        const rencana = row.rencana || '-';
+        let tanggal = row.tgl_realisasi_pelaksanaan || row.tanggal_waktu || '-';
+        if (tanggal !== '-' && tanggal !== null && tanggal !== '') {
+          try {
+            const d = new Date(tanggal);
+            if (!isNaN(d)) tanggal = d.toLocaleString('id-ID');
+          } catch (e) { /* keep original */ }
+        } else {
+          tanggal = '-';
+        }
+        const petugas = row.petugas || '-';
+        const keterangan = row.keterangan || row.nie || row.nomor_batch || '-';
+
+        tr.dataset.sarana = sarana;
+
+        tr.innerHTML = `
+          <td>${index + 1}</td>
+          <td>${sarana}</td>
+          <td>${alamat}</td>
+          <td>${lokasi}</td>
+          <td>${ranking}</td>
+          <td>${rencana}</td>
+          <td>${tanggal}</td>
+          <td>${petugas}</td>
+          <td>${keterangan}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      document.getElementById('renlakEmpty').style.display = 'none';
+      document.getElementById('renlakTableWrap').style.display = 'block';
+    }
+
+    // ================================================================
+    //  DOUBLE-CLICK → ISI FORM + SET JENIS DATA OTOMATIS
+    // ================================================================
+    function setupDoubleClick(tableBodyId, jenis) {
+      document.getElementById(tableBodyId).addEventListener('dblclick', function(e) {
+        const tr = e.target.closest('tr');
+        if (!tr) return;
+        const sarana = tr.dataset.sarana;
+        if (sarana && sarana !== '-') {
+          showPage('form');
+          const inputJudul = document.getElementById('judulBeritaAcara');
+          inputJudul.value = sarana;
+          inputJudul.focus();
+
+          // === OTOMATISASI: set dropdown jenis data ===
+          const jenisDataSelect = document.getElementById('jenisData');
+          if (jenis === 'SK') {
+            jenisDataSelect.value = 'SK';
+          } else if (jenis === 'OBA') {
+            jenisDataSelect.value = 'OBA';
+          }
+          // Jika 'lain', tidak diubah (tetap default)
+
+          const resultArea = document.getElementById('resultArea');
+          resultArea.className = 'result-box bg-info bg-opacity-10 text-info d-block';
+          document.getElementById('resultStatus').innerText = '📋 Data siap diisi!';
+          document.getElementById('resultDetail').innerText = 'Nama sarana "' + sarana + '" telah diisi ke form.';
+          document.getElementById('formPage').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => { resultArea.classList.add('d-none'); }, 3000);
+        }
+      });
+    }
+    // Panggil dengan parameter jenis
+    setupDoubleClick('renlakTableBody', 'SK');
+    setupDoubleClick('renlakObaTableBody', 'OBA');
+
+    // ================================================================
+    //  FILTER DSK
+    // ================================================================
+    function applyFilters() {
+      const filterLokasi = document.getElementById('filterLokasi').value;
+      const filterTanggal = document.getElementById('filterTanggal').value;
+
+      let filtered = allData;
+
+      if (filterLokasi) {
+        filtered = filtered.filter(row => {
+          const lokasi = row.lokasi || row.tempat_sampling || '';
+          return lokasi === filterLokasi;
+        });
+      }
+
+      if (filterTanggal === 'ada') {
+        filtered = filtered.filter(row => {
+          const tgl = row.tgl_realisasi_pelaksanaan || row.tanggal_waktu;
+          return tgl && tgl.toString().trim() !== '' && tgl !== '-';
+        });
+      } else if (filterTanggal === 'kosong') {
+        filtered = filtered.filter(row => {
+          const tgl = row.tgl_realisasi_pelaksanaan || row.tanggal_waktu;
+          return !tgl || tgl.toString().trim() === '' || tgl === '-';
+        });
+      }
+
+      renderTable(filtered);
+    }
+
+    function resetFilters() {
+      document.getElementById('filterLokasi').value = '';
+      document.getElementById('filterTanggal').value = 'all';
+      applyFilters();
+    }
+
+    // ================================================================
+    //  LOAD DATA OBA
+    // ================================================================
+    async function loadRenlakObaData() {
+      const loading = document.getElementById('renlakObaLoading');
+      const tableWrap = document.getElementById('renlakObaTableWrap');
+      const emptyMsg = document.getElementById('renlakObaEmpty');
+
+      loading.style.display = 'block';
+      tableWrap.style.display = 'none';
+      emptyMsg.style.display = 'none';
+
+      try {
+        let { data, error } = await supabaseClient
+          .from(TABLE_OBA)
+          .select('*')
+          .order('no', { ascending: false });
+
+        if (error) {
+          console.warn('Supabase error (OBA):', error.message);
+          allDataOba = [];
+          alert('⚠️ Gagal mengambil data OBA dari Supabase:\n' + error.message);
+          loading.style.display = 'none';
+          emptyMsg.style.display = 'block';
+          return;
+        } else if (!data || data.length === 0) {
+          allDataOba = [];
+          loading.style.display = 'none';
+          emptyMsg.style.display = 'block';
+          return;
+        } else {
+          allDataOba = data;
+          console.log('✅ Data OBA dari Supabase:', allDataOba.length, 'baris');
+        }
+
+        const lokasiSet = new Set();
+        allDataOba.forEach(row => {
+          let lokasi = row.lokasi || row.tempat_sampling;
+          if (lokasi && lokasi.trim() !== '') {
+            lokasiSet.add(lokasi);
+          }
+        });
+        const filterLokasiOba = document.getElementById('filterLokasiOba');
+        filterLokasiOba.innerHTML = '<option value="">Semua Lokasi</option>';
+        lokasiSet.forEach(l => {
+          const opt = document.createElement('option');
+          opt.value = l;
+          opt.textContent = l;
+          filterLokasiOba.appendChild(opt);
+        });
+        filterLokasiOba.value = '';
+
+        document.getElementById('filterTanggalOba').value = 'all';
+
+        renderObaTable(allDataOba);
+        loading.style.display = 'none';
+        tableWrap.style.display = 'block';
+
+      } catch (err) {
+        loading.style.display = 'none';
+        alert('❌ Error OBA: ' + err.message);
+        console.error(err);
+        allDataOba = [];
+        emptyMsg.style.display = 'block';
+      }
+    }
+
+    // ================================================================
+    //  RENDER TABEL OBA
+    // ================================================================
+    function renderObaTable(data) {
+      const tbody = document.getElementById('renlakObaTableBody');
+      tbody.innerHTML = '';
+      if (!data || data.length === 0) {
+        document.getElementById('renlakObaEmpty').style.display = 'block';
+        document.getElementById('renlakObaTableWrap').style.display = 'none';
+        return;
+      }
+      data.forEach((row, index) => {
+        const tr = document.createElement('tr');
+        const sarana = row.sarana || row.nama_produk || '-';
+        const alamat = row.alamat || '-';
+        const lokasi = row.lokasi || row.tempat_sampling || '-';
+        const ranking = row.ranking || row.kategori || '-';
+        const rencana = row.rencana || '-';
+        let tanggal = row.tgl_realisasi_pelaksanaan || row.tanggal_waktu || '-';
+        if (tanggal !== '-' && tanggal !== null && tanggal !== '') {
+          try {
+            const d = new Date(tanggal);
+            if (!isNaN(d)) tanggal = d.toLocaleString('id-ID');
+          } catch (e) { /* keep original */ }
+        } else {
+          tanggal = '-';
+        }
+        const petugas = row.petugas || '-';
+        const keterangan = row.keterangan || row.nie || row.nomor_batch || '-';
+
+        tr.dataset.sarana = sarana;
+
+        tr.innerHTML = `
+          <td>${index + 1}</td>
+          <td>${sarana}</td>
+          <td>${alamat}</td>
+          <td>${lokasi}</td>
+          <td>${ranking}</td>
+          <td>${rencana}</td>
+          <td>${tanggal}</td>
+          <td>${petugas}</td>
+          <td>${keterangan}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      document.getElementById('renlakObaEmpty').style.display = 'none';
+      document.getElementById('renlakObaTableWrap').style.display = 'block';
+    }
+
+    // ================================================================
+    //  FILTER OBA
+    // ================================================================
+    function applyObaFilters() {
+      const filterLokasi = document.getElementById('filterLokasiOba').value;
+      const filterTanggal = document.getElementById('filterTanggalOba').value;
+
+      let filtered = allDataOba;
+
+      if (filterLokasi) {
+        filtered = filtered.filter(row => {
+          const lokasi = row.lokasi || row.tempat_sampling || '';
+          return lokasi === filterLokasi;
+        });
+      }
+
+      if (filterTanggal === 'ada') {
+        filtered = filtered.filter(row => {
+          const tgl = row.tgl_realisasi_pelaksanaan || row.tanggal_waktu;
+          return tgl && tgl.toString().trim() !== '' && tgl !== '-';
+        });
+      } else if (filterTanggal === 'kosong') {
+        filtered = filtered.filter(row => {
+          const tgl = row.tgl_realisasi_pelaksanaan || row.tanggal_waktu;
+          return !tgl || tgl.toString().trim() === '' || tgl === '-';
+        });
+      }
+
+      renderObaTable(filtered);
+    }
+
+    function resetObaFilters() {
+      document.getElementById('filterLokasiOba').value = '';
+      document.getElementById('filterTanggalOba').value = 'all';
+      applyObaFilters();
+    }
+
+    // ================================================================
+    //  NAVIGASI
+    // ================================================================
+    const formPage = document.getElementById('formPage');
+    const renlakPage = document.getElementById('renlakPage');
+    const renlakObaPage = document.getElementById('renlakObaPage');
+    const navInput = document.getElementById('navInput');
+    const navRenlak = document.getElementById('navRenlak');
+    const navRenlakOba = document.getElementById('navRenlakOba');
+
+    function showPage(page) {
+      formPage.style.display = 'none';
+      renlakPage.style.display = 'none';
+      renlakObaPage.style.display = 'none';
+      navInput.classList.remove('active');
+      navRenlak.classList.remove('active');
+      navRenlakOba.classList.remove('active');
+
+      if (page === 'form') {
+        formPage.style.display = 'block';
+        navInput.classList.add('active');
+      } else if (page === 'renlak') {
+        renlakPage.style.display = 'block';
+        navRenlak.classList.add('active');
+        if (allData.length === 0) loadRenlakData();
+        else renderTable(allData);
+      } else if (page === 'renlakOba') {
+        renlakObaPage.style.display = 'block';
+        navRenlakOba.classList.add('active');
+        if (allDataOba.length === 0) loadRenlakObaData();
+        else renderObaTable(allDataOba);
+      }
+    }
+
+    navInput.addEventListener('click', function(e) {
+      e.preventDefault();
+      showPage('form');
+      if (window.innerWidth <= 768 && !sidebar.classList.contains('sidebar-collapsed')) toggleSidebar();
+    });
+
+    navRenlak.addEventListener('click', function(e) {
+      e.preventDefault();
+      showPage('renlak');
+      if (window.innerWidth <= 768 && !sidebar.classList.contains('sidebar-collapsed')) toggleSidebar();
+    });
+
+    navRenlakOba.addEventListener('click', function(e) {
+      e.preventDefault();
+      showPage('renlakOba');
+      if (window.innerWidth <= 768 && !sidebar.classList.contains('sidebar-collapsed')) toggleSidebar();
+    });
+
+    showPage('form');
+
+    const sidebar = document.getElementById('sidebar');
+    const burgerBtn = document.getElementById('burgerBtn');
+    const burgerIcon = burgerBtn.querySelector('i');
+
+    function toggleSidebar() {
+      sidebar.classList.toggle('sidebar-collapsed');
+      burgerIcon.className = sidebar.classList.contains('sidebar-collapsed') ? 'fas fa-bars' : 'fas fa-times';
+    }
+    burgerBtn.addEventListener('click', toggleSidebar);
+
+    // ================================================================
+    //  SERVICE WORKER
+    // ================================================================
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js')
+          .then(reg => console.log('Service Worker terdaftar!', reg))
+          .catch(err => console.warn('Service Worker tidak terdaftar:', err));
+      });
+    }
+
+    // ================================================================
+    //  FORM SUBMIT + UPDATE HANYA SATU TABEL (sesuai pilihan, kecuali 'lain')
+    // ================================================================
+    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxDVEDVT8asXmjBvhYZRAKSLsnrCDyzMj8MgGxg66ZYf7_pAr8kTX5mLQOo4tbjZAO9/exec";
+    const DAFTAR_PETUGAS = ['Leni Maryati','Insan Nurul Padjar','Mila Nur Mauludiawati','Fitria Puspawati','Desy Yudiawati','Sufiati','Vinnie','Lusiea','Wenny Warastuti','Nurlaila','Inayah','Santi Nurhayati','Rizqie Noor A','Yanti','Dwi Arun','Ratna Kumalasari','Mimin Siti Aminah','Sari Puspita Dewi','Sri Wiyatno','Aryo Budhi S','Resa Ansi R','Dinny','Evie Prihanita','Euis Sridaryati','Elin','Auliya','Sofy','Sinta'];
+    const container = document.getElementById('petugas-container');
+    const tambahBtn = document.getElementById('tambahPetugasBtn');
+
+    function buatSelectPetugas(selectedValue = '') {
+      const select = document.createElement('select');
+      select.className = 'form-select';
+      select.required = true;
+      const defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = '-- Pilih Petugas --';
+      defaultOpt.disabled = true;
+      defaultOpt.selected = true;
+      select.appendChild(defaultOpt);
+      DAFTAR_PETUGAS.forEach(nama => {
+        const opt = document.createElement('option');
+        opt.value = nama;
+        opt.textContent = nama;
+        if (nama === selectedValue) opt.selected = true;
+        select.appendChild(opt);
+      });
+      return select;
+    }
+
+    function tambahBarisPetugas(selectedValue = '') {
+      const row = document.createElement('div');
+      row.className = 'petugas-row';
+      const select = buatSelectPetugas(selectedValue);
+      row.appendChild(select);
+      const btnHapus = document.createElement('button');
+      btnHapus.type = 'button';
+      btnHapus.className = 'btn btn-sm btn-outline-danger btn-remove';
+      btnHapus.innerHTML = '<i class="fas fa-times"></i>';
+      btnHapus.addEventListener('click', function() {
+        row.remove();
+        if (container.children.length === 0) tambahBarisPetugas();
+      });
+      row.appendChild(btnHapus);
+      container.appendChild(row);
+    }
+    tambahBarisPetugas();
+    tambahBtn.addEventListener('click', function() { tambahBarisPetugas(); });
+
+    async function submitForm(e) {
+      e.preventDefault();
+      updateTimestamp();
+
+      const btn = document.getElementById('btnSubmit');
+      const resultArea = document.getElementById('resultArea');
+      const resultStatus = document.getElementById('resultStatus');
+      const resultDetail = document.getElementById('resultDetail');
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memproses...';
+
+      // Validasi petugas
+      const selects = container.querySelectorAll('select');
+      let petugasList = [];
+      selects.forEach(sel => { if (sel.value) petugasList.push(sel.value); });
+      if (petugasList.length === 0) {
+        alert('⚠️ Pilih minimal 1 nama petugas!');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save me-2"></i>Generate & Simpan Nomor';
+        return;
+      }
+      const petugasGabung = petugasList.join(', ');
+
+      // Ambil semua nilai form
+      const eUsaha = document.getElementById('jenisUsaha');
+      const eInspeksi = document.getElementById('jenisInspeksi');
+      const eMetode = document.getElementById('metodeInspeksi');
+      const eJudulBA = document.getElementById('judulBeritaAcara');
+      const eTimestamp = document.getElementById('timestampInput').value;
+      const eJenisData = document.getElementById('jenisData').value; // 'lain', 'SK', atau 'OBA'
+
+      // Validasi: jika jenis data bukan 'lain', wajib pilih SK/OBA? Tidak, kita izinkan semua.
+      // Tapi jika pilih 'lain', maka tidak ada update ke Supabase (hanya ke Google Sheet).
+      // Jika pilih SK/OBA, lakukan update ke tabel yang sesuai.
+
+      const payload = {
+        timestamp: eTimestamp,
+        judulBeritaAcara: eJudulBA.value,
+        jenisUsaha: eUsaha.value,
+        jenisUsahaText: eUsaha.options[eUsaha.selectedIndex].text,
+        jenisInspeksi: eInspeksi.value,
+        jenisInspeksiText: eInspeksi.options[eInspeksi.selectedIndex].text,
+        metodeInspeksi: eMetode.value,
+        metodeInspeksiText: eMetode.options[eMetode.selectedIndex].text,
+        petugas: petugasGabung,
+        jenisData: eJenisData // tambahan untuk Google Sheet (opsional)
+      };
+
+      const existingInfo = resultArea.querySelectorAll('.supabase-info');
+      existingInfo.forEach(el => el.remove());
+
+      resultArea.classList.remove('d-none');
+
+      try {
+        // 1. Kirim ke Google Apps Script
+        const response = await fetch(GAS_WEB_APP_URL, {
+          method: 'POST',
+          mode: 'cors',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(payload)
+        });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const result = await response.json();
+
+        if (result.status === 'success') {
+          resultArea.className = 'result-box bg-success bg-opacity-10 text-success';
+          resultStatus.innerText = '✓ Data Tersimpan!';
+          resultDetail.innerText = result.nomor;
+
+          const sarana = eJudulBA.value.trim();
+          const todayDate = new Date().toISOString().split('T')[0];
+
+          // ============================================================
+          //  UPDATE HANYA JIKA JENIS DATA BUKAN 'lain'
+          // ============================================================
+          if (sarana && eJenisData !== 'lain') {
+            try {
+              let tabelTarget = '';
+              let refreshFunction = null;
+
+              if (eJenisData === 'SK') {
+                tabelTarget = TABLE_SK;
+                refreshFunction = loadRenlakData;
+              } else if (eJenisData === 'OBA') {
+                tabelTarget = TABLE_OBA;
+                refreshFunction = loadRenlakObaData;
+              }
+
+              if (tabelTarget) {
+                // Cek apakah sarana ada di tabel target
+                const { data: existingData, error: findError } = await supabaseClient
+                  .from(tabelTarget)
+                  .select('no, sarana')
+                  .eq('sarana', sarana)
+                  .maybeSingle();
+
+                if (findError) {
+                  const info = document.createElement('p');
+                  info.className = 'text-danger small mt-2 supabase-info';
+                  info.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> Gagal cek data di ${tabelTarget}: ${findError.message}`;
+                  resultArea.appendChild(info);
+                } else if (existingData) {
+                  const { data: updatedRows, error: updateError } = await supabaseClient
+                    .from(tabelTarget)
+                    .update({ tgl_realisasi_pelaksanaan: todayDate, petugas: petugasGabung })
+                    .eq('no', existingData.no)
+                    .select();
+
+                  if (updateError) {
+                    const info = document.createElement('p');
+                    info.className = 'text-danger small mt-2 supabase-info';
+                    info.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> Gagal update ${tabelTarget}: ${updateError.message}`;
+                    resultArea.appendChild(info);
+                  } else if (!updatedRows || updatedRows.length === 0) {
+                    const info = document.createElement('p');
+                    info.className = 'text-warning small mt-2 supabase-info';
+                    info.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> ${tabelTarget}: 0 baris ter-update (periksa RLS).`;
+                    resultArea.appendChild(info);
+                  } else {
+                    const info = document.createElement('p');
+                    info.className = 'text-success small mt-2 supabase-info';
+                    info.innerHTML = `<i class="fas fa-check-circle me-1"></i> ${tabelTarget}: "${sarana}" diperbarui (${todayDate}).`;
+                    resultArea.appendChild(info);
+                    // Refresh tabel sesuai jenis
+                    if (refreshFunction) refreshFunction();
+                  }
+                } else {
+                  const info = document.createElement('p');
+                  info.className = 'text-muted small mt-2 supabase-info';
+                  info.innerHTML = `<i class="fas fa-info-circle me-1"></i> ${tabelTarget}: "${sarana}" tidak ditemukan.`;
+                  resultArea.appendChild(info);
+                }
+              }
+            } catch (err) {
+              console.error('Update error:', err);
+              const info = document.createElement('p');
+              info.className = 'text-warning small mt-2 supabase-info';
+              info.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> Error: ${err.message}`;
+              resultArea.appendChild(info);
+            }
+          } else if (eJenisData === 'lain') {
+            // Jika 'lain', tidak lakukan update ke Supabase, hanya info
+            const info = document.createElement('p');
+            info.className = 'text-muted small mt-2 supabase-info';
+            info.innerHTML = `<i class="fas fa-info-circle me-1"></i> Data disimpan ke Google Sheet saja (tidak diupdate ke Supabase karena jenis data "Lain-lain").`;
+            resultArea.appendChild(info);
+          }
+
+          // Reset form
+          eJudulBA.value = '';
+          eUsaha.value = '';
+          eInspeksi.value = '';
+          eMetode.value = '';
+          // Reset jenis data ke "Lain-lain" (default)
+          document.getElementById('jenisData').value = 'lain';
+          container.querySelectorAll('select').forEach(sel => sel.value = '');
+          if (container.children.length === 0) tambahBarisPetugas();
+
+        } else {
+          throw new Error(result.message || 'Gagal menyimpan ke Sheet');
+        }
+      } catch (err) {
+        console.error('⚠️ Error submit form:', err);
+        resultArea.className = 'result-box bg-danger bg-opacity-10 text-danger';
+        resultStatus.innerText = '❌ Gagal Menyimpan!';
+        resultDetail.innerText = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save me-2"></i>Generate & Simpan Nomor';
+      }
+    }
+  </script>
+</body>
+</html>
