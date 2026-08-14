@@ -9,6 +9,8 @@
   <link rel="apple-touch-icon" href="icon.png">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+  <!-- SheetJS untuk export Excel -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     /* ===== CSS (sama seperti sebelumnya) ===== */
@@ -40,8 +42,9 @@
     .petugas-row .btn-remove { flex-shrink: 0; padding: 0.25rem 0.5rem; font-size: 0.8rem; }
     #tambahPetugasBtn { margin-top: 0.5rem; }
     @media (max-width: 576px) { .petugas-row { flex-wrap: wrap; } }
-    #renlakPage, #renlakObaPage { display: none; }
-    #renlakPage .table-responsive, #renlakObaPage .table-responsive { max-height: 65vh; overflow-y: auto; }
+    /* Halaman */
+    #renlakPage, #renlakObaPage, #riwayatPage { display: none; }
+    #renlakPage .table-responsive, #renlakObaPage .table-responsive, #riwayatPage .table-responsive { max-height: 65vh; overflow-y: auto; }
     .table-renlak th { background-color: #1e2a3a; color: #fff; position: sticky; top: 0; z-index: 10; white-space: nowrap; }
     .filter-group .form-select { min-width: 180px; }
     @media (max-width: 768px) { .filter-group .form-select { min-width: 100%; margin-bottom: 0.5rem; } }
@@ -58,9 +61,8 @@
       <a href="#" class="nav-link active" id="navInput" data-page="form"><i class="fas fa-edit"></i> Input Data</a>
       <a href="#" class="nav-link" id="navRenlak" data-page="renlak"><i class="fas fa-tasks"></i>Renlak DSK 2026</a>
       <a href="#" class="nav-link" id="navRenlakOba" data-page="renlakOba"><i class="fas fa-file-alt"></i>Renlak D OBA 2026</a>
-      <a href="#" class="nav-link spreadsheet-link" id="navSpreadsheet" onclick="window.open('https://docs.google.com/spreadsheets/d/1ycezyvpHwMxkrl1CqA3YjKtvv4EuCfGbL5UB8fiqH4Y/edit?gid=0#gid=0','_blank')">
-        <i class="fas fa-table"></i> Buka Spreadsheet
-      </a>
+      <!-- Menu baru: Riwayat Input -->
+      <a href="#" class="nav-link" id="navRiwayat" data-page="riwayat"><i class="fas fa-history"></i> Riwayat Input</a>
     </nav>
     <div class="footer-text"><i class="fas fa-shield-alt me-1"></i> v1.0</div>
   </div>
@@ -91,24 +93,22 @@
                   <div class="row mb-3">
                     <div class="col-12">
                       <label for="judulBeritaAcara" class="form-label">Nama sarana</label>
-                      <input type="text" id="judulBeritaAcara" required placeholder="dsk/doba case sensitive untuk update renlak..." class="form-control">
+                      <input type="text" id="judulBeritaAcara" required placeholder="Nama sarana (case sensitive untuk update renlak)" class="form-control">
                     </div>
                   </div>
-                  <!-- TAMBAHAN: Dropdown Jenis Data dengan default "Lain-lain" -->
                   <div class="row mb-3">
                     <div class="col-md-6">
-                      <label for="jenisData" class="form-label">Jenis Data (untuk update renlak dsk/d-oba, selain itu pilih lain2) </label>
+                      <label for="jenisData" class="form-label">Jenis Data (untuk update renlak)</label>
                       <select id="jenisData" required class="form-select">
-                        <option value="lain" selected>Lain-lain</option>
+                        <option value="lain" selected>Lain-lain (tidak update renlak)</option>
                         <option value="SK">SK (Suplemen Kesehatan)</option>
                         <option value="OBA">OBA (Obat Bahan Alam)</option>
                       </select>
                     </div>
                     <div class="col-md-6">
-                      <!-- kosong, bisa diisi nanti -->
+                      <!-- kosong -->
                     </div>
                   </div>
-                  <!-- END TAMBAHAN -->
                   <div class="row mb-3">
                     <div class="col-md-6">
                       <label for="jenisUsaha" class="form-label">Jenis Usaha</label>
@@ -178,12 +178,18 @@
           <div class="col-12">
             <div class="card">
               <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
-                <h4 class="mb-0"><i class="fas fa-tasks me-2"></i>Renlak Sarana SK (auto update)</h4>
-                <button class="btn btn-sm btn-outline-secondary" onclick="loadRenlakData()">
-                  <i class="fas fa-sync-alt me-1"></i> Refresh
-                </button>
+                <h4 class="mb-0"><i class="fas fa-tasks me-2"></i>Renlak Sarana SK</h4>
+                <div>
+                  <button class="btn btn-sm btn-success me-2" onclick="exportExcel('DSK')">
+                    <i class="fas fa-file-excel me-1"></i> Export Excel
+                  </button>
+                  <button class="btn btn-sm btn-outline-secondary" onclick="loadRenlakData()">
+                    <i class="fas fa-sync-alt me-1"></i> Refresh
+                  </button>
+                </div>
               </div>
               <div class="card-body">
+                <!-- filter -->
                 <div class="row g-2 mb-3 filter-group">
                   <div class="col-md-3">
                     <select id="filterLokasi" class="form-select" onchange="applyFilters()">
@@ -224,7 +230,7 @@
                           <th>Lokasi</th>
                           <th>Ranking</th>
                           <th>Rencana</th>
-                          <th>Tanggal Realisasi Pelaksanaan</th>
+                          <th>Tanggal Realisasi</th>
                           <th>Petugas</th>
                           <th>Keterangan</th>
                         </tr>
@@ -250,9 +256,14 @@
             <div class="card">
               <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
                 <h4 class="mb-0"><i class="fas fa-file-alt me-2"></i>Renlak Sarana OBA</h4>
-                <button class="btn btn-sm btn-outline-secondary" onclick="loadRenlakObaData()">
-                  <i class="fas fa-sync-alt me-1"></i> Refresh
-                </button>
+                <div>
+                  <button class="btn btn-sm btn-success me-2" onclick="exportExcel('OBA')">
+                    <i class="fas fa-file-excel me-1"></i> Export Excel
+                  </button>
+                  <button class="btn btn-sm btn-outline-secondary" onclick="loadRenlakObaData()">
+                    <i class="fas fa-sync-alt me-1"></i> Refresh
+                  </button>
+                </div>
               </div>
               <div class="card-body">
                 <div class="row g-2 mb-3 filter-group">
@@ -295,7 +306,7 @@
                           <th>Lokasi</th>
                           <th>Ranking</th>
                           <th>Rencana</th>
-                          <th>Tanggal Realisasi Pelaksanaan</th>
+                          <th>Tanggal Realisasi</th>
                           <th>Petugas</th>
                           <th>Keterangan</th>
                         </tr>
@@ -307,6 +318,76 @@
                 <div id="renlakObaEmpty" style="display:none;" class="text-center py-4">
                   <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
                   <p class="text-muted">Belum ada data renlak OBA.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- R IWAYAT INPUT PAGE (BARU) -->
+      <div id="riwayatPage">
+        <div class="row">
+          <div class="col-12">
+            <div class="card">
+              <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+                <h4 class="mb-0"><i class="fas fa-history me-2"></i>Riwayat Input Inspeksi</h4>
+                <div>
+                  <button class="btn btn-sm btn-success me-2" onclick="exportRiwayatExcel()">
+                    <i class="fas fa-file-excel me-1"></i> Export Excel
+                  </button>
+                  <button class="btn btn-sm btn-outline-secondary" onclick="loadRiwayatData()">
+                    <i class="fas fa-sync-alt me-1"></i> Refresh
+                  </button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="row g-2 mb-3 filter-group">
+                  <div class="col-md-3">
+                    <input type="text" id="filterRiwayatSarana" class="form-control" placeholder="Cari sarana..." oninput="applyRiwayatFilters()">
+                  </div>
+                  <div class="col-md-3">
+                    <input type="date" id="filterRiwayatTanggal" class="form-control" onchange="applyRiwayatFilters()">
+                  </div>
+                  <div class="col-md-2">
+                    <button class="btn btn-outline-danger btn-sm w-100" onclick="resetRiwayatFilters()">
+                      <i class="fas fa-undo me-1"></i> Reset
+                    </button>
+                  </div>
+                  <div class="col-md-4 text-end text-muted small">
+                    <i class="fas fa-info-circle me-1"></i> Data dari tabel generate_nomor
+                  </div>
+                </div>
+
+                <div id="riwayatLoading" class="text-center py-4">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                  </div>
+                  <p class="mt-2">Memuat data riwayat...</p>
+                </div>
+                <div id="riwayatTableWrap" style="display:none;">
+                  <div class="table-responsive">
+                    <table class="table table-striped table-hover table-renlak" id="riwayatTable">
+                      <thead>
+                        <tr>
+                          <th>No</th>
+                          <th>Timestamp</th>
+                          <th>Sarana</th>
+                          <th>Jenis Usaha</th>
+                          <th>Jenis Inspeksi</th>
+                          <th>Metode Inspeksi</th>
+                          <th>Nomor Inspeksi</th>
+                          <th>Petugas</th>
+                          <th>Jenis Data</th>
+                        </tr>
+                      </thead>
+                      <tbody id="riwayatTableBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div id="riwayatEmpty" style="display:none;" class="text-center py-4">
+                  <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                  <p class="text-muted">Belum ada data input.</p>
                 </div>
               </div>
             </div>
@@ -332,8 +413,11 @@
     const SUPABASE_URL = 'https://okaegbgupshbtikrsduh.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_hEemclnJE4NPlTApl8Rz3g_drc3KlEF';
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-const TABLE_SK = 'renlak_sk2_2026';     // ganti jika nama tabel SK berbeda
-const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
+
+    // Nama tabel
+    const TABLE_SK = 'renlak_sk2_2026';
+    const TABLE_OBA = 'renlak_ot_2026';
+    const TABLE_INSPEKSI = 'generate_nomor2'; // ← nama tabel yang benar
 
     const DUMMY_DATA = [
       { sarana: 'Apotek Sehat', alamat: 'Jl. Contoh No.1', lokasi: 'Bandung', ranking: 'A', rencana: '-', tgl_realisasi_pelaksanaan: '2026-01-28', petugas: 'Leni', keterangan: 'NIE: SD081534251' },
@@ -341,11 +425,12 @@ const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
     ];
     let allData = [];
     let allDataOba = [];
+    let allRiwayat = [];
 
     // ================================================================
-    //  LOAD DATA DSK
+    //  LOAD DATA DSK (tidak berubah)
     // ================================================================
-    async function loadRenlakData() {
+   async function loadRenlakData() {
       const loading = document.getElementById('renlakLoading');
       const tableWrap = document.getElementById('renlakTableWrap');
       const emptyMsg = document.getElementById('renlakEmpty');
@@ -405,8 +490,9 @@ const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
       }
     }
 
+
     // ================================================================
-    //  RENDER TABEL DSK
+    //  RENDER TABEL DSK (tidak berubah)
     // ================================================================
     function renderTable(data) {
       const tbody = document.getElementById('renlakTableBody');
@@ -455,9 +541,9 @@ const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
     }
 
     // ================================================================
-    //  DOUBLE-CLICK → ISI FORM + SET JENIS DATA OTOMATIS
+    //  DOUBLE-CLICK (tidak berubah)
     // ================================================================
-    function setupDoubleClick(tableBodyId, jenis) {
+  function setupDoubleClick(tableBodyId, jenis) {
       document.getElementById(tableBodyId).addEventListener('dblclick', function(e) {
         const tr = e.target.closest('tr');
         if (!tr) return;
@@ -468,14 +554,12 @@ const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
           inputJudul.value = sarana;
           inputJudul.focus();
 
-          // === OTOMATISASI: set dropdown jenis data ===
           const jenisDataSelect = document.getElementById('jenisData');
           if (jenis === 'SK') {
             jenisDataSelect.value = 'SK';
           } else if (jenis === 'OBA') {
             jenisDataSelect.value = 'OBA';
           }
-          // Jika 'lain', tidak diubah (tetap default)
 
           const resultArea = document.getElementById('resultArea');
           resultArea.className = 'result-box bg-info bg-opacity-10 text-info d-block';
@@ -486,14 +570,13 @@ const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
         }
       });
     }
-    // Panggil dengan parameter jenis
     setupDoubleClick('renlakTableBody', 'SK');
     setupDoubleClick('renlakObaTableBody', 'OBA');
 
     // ================================================================
-    //  FILTER DSK
+    //  FILTER DSK (tidak berubah)
     // ================================================================
-    function applyFilters() {
+     function applyFilters() {
       const filterLokasi = document.getElementById('filterLokasi').value;
       const filterTanggal = document.getElementById('filterTanggal').value;
 
@@ -526,6 +609,7 @@ const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
       document.getElementById('filterTanggal').value = 'all';
       applyFilters();
     }
+
 
     // ================================================================
     //  LOAD DATA OBA
@@ -680,23 +764,188 @@ const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
       applyObaFilters();
     }
 
+
     // ================================================================
-    //  NAVIGASI
+    //  LOAD DATA RIWAYAT (generate_nomor)
+    // ================================================================
+  async function loadRiwayatData() {
+  const loading = document.getElementById('riwayatLoading');
+  const tableWrap = document.getElementById('riwayatTableWrap');
+  const emptyMsg = document.getElementById('riwayatEmpty');
+
+  loading.style.display = 'block';
+  tableWrap.style.display = 'none';
+  emptyMsg.style.display = 'none';
+
+  try {
+    const { data, error } = await supabaseClient
+      .from(TABLE_INSPEKSI)
+      .select('*')
+      .order('no', { ascending: false });
+
+    if (error) {
+      console.warn('Supabase error (riwayat):', error.message);
+      allRiwayat = [];
+      alert('⚠️ Gagal mengambil data riwayat:\n' + error.message);
+      loading.style.display = 'none';
+      emptyMsg.style.display = 'block';
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      allRiwayat = [];
+      loading.style.display = 'none';
+      emptyMsg.style.display = 'block';
+      return;
+    }
+
+    // === SORTING MANUAL di JavaScript ===
+    allRiwayat = data.sort((a, b) => {
+      // Ubah format DD/MM/YYYY ke Date untuk sorting
+      const parseDate = (str) => {
+        if (!str) return new Date(0); // null dianggap paling lama
+        // Coba format ISO dulu
+        let d = new Date(str);
+        if (!isNaN(d)) return d;
+        // Jika gagal, coba DD/MM/YYYY
+        const parts = str.split(' ')[0].split('/');
+        if (parts.length === 3) {
+          // asumsi DD/MM/YYYY
+          return new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+        }
+        return new Date(0);
+      };
+      const dateA = parseDate(a.timestamp);
+      const dateB = parseDate(b.timestamp);
+      return dateB - dateA; // descending (terbaru di atas)
+    });
+
+    console.log('✅ Data riwayat:', allRiwayat.length, 'baris');
+
+    renderRiwayatTable(allRiwayat);
+    loading.style.display = 'none';
+    tableWrap.style.display = 'block';
+
+  } catch (err) {
+    loading.style.display = 'none';
+    alert('❌ Error riwayat: ' + err.message);
+    console.error(err);
+    allRiwayat = [];
+    emptyMsg.style.display = 'block';
+  }
+}
+
+  // ================================================================
+    //  RENDER TABEL RIWAYAT
+    // ================================================================
+    function renderRiwayatTable(data) {
+      const tbody = document.getElementById('riwayatTableBody');
+      tbody.innerHTML = '';
+      if (!data || data.length === 0) {
+        document.getElementById('riwayatEmpty').style.display = 'block';
+        document.getElementById('riwayatTableWrap').style.display = 'none';
+        return;
+      }
+      data.forEach((row, index) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${index + 1}</td>
+          <td>${row.timestamp || '-'}</td>
+          <td>${row.sarana || '-'}</td>
+          <td>${row.jenis_usaha || '-'}</td>
+          <td>${row.jenis_inspeksi || '-'}</td>
+          <td>${row.metode_inspeksi || '-'}</td>
+          <td><strong>${row.nomor_inspeksi || '-'}</strong></td>
+          <td>${row.petugas || '-'}</td>
+          <td>${row.jenis_data || '-'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      document.getElementById('riwayatEmpty').style.display = 'none';
+      document.getElementById('riwayatTableWrap').style.display = 'block';
+    }
+
+    // ================================================================
+    //  FILTER RIWAYAT
+    // ================================================================
+    function applyRiwayatFilters() {
+      const filterSarana = document.getElementById('filterRiwayatSarana').value.toLowerCase().trim();
+      const filterTanggal = document.getElementById('filterRiwayatTanggal').value;
+
+      let filtered = allRiwayat;
+
+      if (filterSarana) {
+        filtered = filtered.filter(row => (row.sarana || '').toLowerCase().includes(filterSarana));
+      }
+      if (filterTanggal) {
+        filtered = filtered.filter(row => {
+          if (!row.timestamp) return false;
+          // timestamp format "DD/MM/YYYY HH:mm" atau "YYYY-MM-DDTHH:mm"
+          const datePart = row.timestamp.split(' ')[0] || row.timestamp.split('T')[0];
+          return datePart === filterTanggal;
+        });
+      }
+
+      renderRiwayatTable(filtered);
+    }
+
+    function resetRiwayatFilters() {
+      document.getElementById('filterRiwayatSarana').value = '';
+      document.getElementById('filterRiwayatTanggal').value = '';
+      applyRiwayatFilters();
+    }
+
+    // ================================================================
+    //  EXPORT RIWAYAT EXCEL
+    // ================================================================
+    function exportRiwayatExcel() {
+      const data = allRiwayat;
+      if (!data || data.length === 0) {
+        alert('Tidak ada data riwayat untuk diekspor!');
+        return;
+      }
+
+      const headers = ['No', 'Timestamp', 'Sarana', 'Jenis Usaha', 'Jenis Inspeksi', 'Metode Inspeksi', 'Nomor Inspeksi', 'Petugas', 'Jenis Data'];
+      const rows = data.map((row, index) => [
+        index + 1,
+        row.timestamp || '-',
+        row.sarana || '-',
+        row.jenis_usaha || '-',
+        row.jenis_inspeksi || '-',
+        row.metode_inspeksi || '-',
+        row.nomor_inspeksi || '-',
+        row.petugas || '-',
+        row.jenis_data || '-'
+      ]);
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      XLSX.utils.book_append_sheet(wb, ws, 'Riwayat Input');
+      const fullName = `Riwayat_Input_${new Date().toISOString().slice(0,10)}.xlsx`;
+      XLSX.writeFile(wb, fullName);
+    }
+
+    // ================================================================
+    //  NAVIGASI (tambah riwayat)
     // ================================================================
     const formPage = document.getElementById('formPage');
     const renlakPage = document.getElementById('renlakPage');
     const renlakObaPage = document.getElementById('renlakObaPage');
+    const riwayatPage = document.getElementById('riwayatPage');
     const navInput = document.getElementById('navInput');
     const navRenlak = document.getElementById('navRenlak');
     const navRenlakOba = document.getElementById('navRenlakOba');
+    const navRiwayat = document.getElementById('navRiwayat');
 
     function showPage(page) {
       formPage.style.display = 'none';
       renlakPage.style.display = 'none';
       renlakObaPage.style.display = 'none';
+      riwayatPage.style.display = 'none';
       navInput.classList.remove('active');
       navRenlak.classList.remove('active');
       navRenlakOba.classList.remove('active');
+      navRiwayat.classList.remove('active');
 
       if (page === 'form') {
         formPage.style.display = 'block';
@@ -711,6 +960,11 @@ const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
         navRenlakOba.classList.add('active');
         if (allDataOba.length === 0) loadRenlakObaData();
         else renderObaTable(allDataOba);
+      } else if (page === 'riwayat') {
+        riwayatPage.style.display = 'block';
+        navRiwayat.classList.add('active');
+        if (allRiwayat.length === 0) loadRiwayatData();
+        else renderRiwayatTable(allRiwayat);
       }
     }
 
@@ -729,6 +983,12 @@ const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
     navRenlakOba.addEventListener('click', function(e) {
       e.preventDefault();
       showPage('renlakOba');
+      if (window.innerWidth <= 768 && !sidebar.classList.contains('sidebar-collapsed')) toggleSidebar();
+    });
+
+    navRiwayat.addEventListener('click', function(e) {
+      e.preventDefault();
+      showPage('riwayat');
       if (window.innerWidth <= 768 && !sidebar.classList.contains('sidebar-collapsed')) toggleSidebar();
     });
 
@@ -756,9 +1016,51 @@ const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
     }
 
     // ================================================================
-    //  FORM SUBMIT + UPDATE HANYA SATU TABEL (sesuai pilihan, kecuali 'lain')
+    //  EXPORT EXCEL (DSK/OBA) – tidak berubah
     // ================================================================
-    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxrAaAEqdJl89X1t-uOh9jFggz7a6WCk99IySurljflPiODUGP5AEV4xrpY3c3J3ek3ig/exec";
+    function exportExcel(jenis) {
+      let data = [];
+      let fileName = '';
+      let headers = ['No', 'Sarana', 'Alamat', 'Lokasi', 'Ranking', 'Rencana', 'Tanggal Realisasi', 'Petugas', 'Keterangan'];
+
+      if (jenis === 'DSK') {
+        data = allData;
+        fileName = 'Renlak_DSK';
+      } else if (jenis === 'OBA') {
+        data = allDataOba;
+        fileName = 'Renlak_OBA';
+      } else {
+        alert('Jenis tidak dikenali!');
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        alert('Tidak ada data untuk diekspor!');
+        return;
+      }
+
+      const rows = data.map((row, index) => [
+        index + 1,
+        row.sarana || row.nama_produk || '-',
+        row.alamat || '-',
+        row.lokasi || row.tempat_sampling || '-',
+        row.ranking || row.kategori || '-',
+        row.rencana || '-',
+        row.tgl_realisasi_pelaksanaan || row.tanggal_waktu || '-',
+        row.petugas || '-',
+        row.keterangan || row.nie || row.nomor_batch || '-'
+      ]);
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+      const fullName = `${fileName}_${new Date().toISOString().slice(0,10)}.xlsx`;
+      XLSX.writeFile(wb, fullName);
+    }
+
+    // ================================================================
+    //  FORM SUBMIT (perbaiki nama tabel)
+    // ================================================================
     const DAFTAR_PETUGAS = ['Leni Maryati','Insan Nurul Padjar','Mila Nur Mauludiawati','Fitria Puspawati','Desy Yudiawati','Sufiati','Vinnie','Lusiea','Wenny Warastuti','Nurlaila','Inayah','Santi Nurhayati','Rizqie Noor A','Yanti','Dwi Arun','Ratna Kumalasari','Mimin Siti Aminah','Sari Puspita Dewi','Sri Wiyatno','Aryo Budhi S','Resa Ansi R','Dinny','Evie Prihanita','Euis Sridaryati','Elin','Auliya','Sofy','Sinta'];
     const container = document.getElementById('petugas-container');
     const tambahBtn = document.getElementById('tambahPetugasBtn');
@@ -814,7 +1116,6 @@ const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
       btn.disabled = true;
       btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memproses...';
 
-      // Validasi petugas
       const selects = container.querySelectorAll('select');
       let petugasList = [];
       selects.forEach(sel => { if (sel.value) petugasList.push(sel.value); });
@@ -826,144 +1127,142 @@ const TABLE_OBA = 'renlak_ot_2026';    // ganti jika nama tabel OBA berbed
       }
       const petugasGabung = petugasList.join(', ');
 
-      // Ambil semua nilai form
       const eUsaha = document.getElementById('jenisUsaha');
       const eInspeksi = document.getElementById('jenisInspeksi');
       const eMetode = document.getElementById('metodeInspeksi');
       const eJudulBA = document.getElementById('judulBeritaAcara');
       const eTimestamp = document.getElementById('timestampInput').value;
-      const eJenisData = document.getElementById('jenisData').value; // 'lain', 'SK', atau 'OBA'
-
-      // Validasi: jika jenis data bukan 'lain', wajib pilih SK/OBA? Tidak, kita izinkan semua.
-      // Tapi jika pilih 'lain', maka tidak ada update ke Supabase (hanya ke Google Sheet).
-      // Jika pilih SK/OBA, lakukan update ke tabel yang sesuai.
-
-      const payload = {
-        timestamp: eTimestamp,
-        judulBeritaAcara: eJudulBA.value,
-        jenisUsaha: eUsaha.value,
-        jenisUsahaText: eUsaha.options[eUsaha.selectedIndex].text,
-        jenisInspeksi: eInspeksi.value,
-        jenisInspeksiText: eInspeksi.options[eInspeksi.selectedIndex].text,
-        metodeInspeksi: eMetode.value,
-        metodeInspeksiText: eMetode.options[eMetode.selectedIndex].text,
-        petugas: petugasGabung,
-        jenisData: eJenisData // tambahan untuk Google Sheet (opsional)
-      };
+      const eJenisData = document.getElementById('jenisData').value;
 
       const existingInfo = resultArea.querySelectorAll('.supabase-info');
       existingInfo.forEach(el => el.remove());
-
       resultArea.classList.remove('d-none');
 
       try {
-        // 1. Kirim ke Google Apps Script
-        const response = await fetch(GAS_WEB_APP_URL, {
-          method: 'POST',
-          mode: 'cors',
-          headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify(payload)
-        });
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const result = await response.json();
+        // Generate nomor inspeksi
+        const now = new Date();
+        const tahun = now.getFullYear().toString().slice(-2);
+        const bulan = String(now.getMonth() + 1).padStart(2, '0');
 
-        if (result.status === 'success') {
-          resultArea.className = 'result-box bg-success bg-opacity-10 text-success';
-          resultStatus.innerText = '✓ Data Tersimpan!';
-          resultDetail.innerText = result.nomor;
+        const { data: lastData, error: lastError } = await supabaseClient
+          .from(TABLE_INSPEKSI)
+          .select('nomor_inspeksi')
+          .order('no', { ascending: false })
+          .limit(1);
 
-          const sarana = eJudulBA.value.trim();
-          const todayDate = new Date().toISOString().split('T')[0];
-
-          // ============================================================
-          //  UPDATE HANYA JIKA JENIS DATA BUKAN 'lain'
-          // ============================================================
-          if (sarana && eJenisData !== 'lain') {
-            try {
-              let tabelTarget = '';
-              let refreshFunction = null;
-
-              if (eJenisData === 'SK') {
-                tabelTarget = TABLE_SK;
-                refreshFunction = loadRenlakData;
-              } else if (eJenisData === 'OBA') {
-                tabelTarget = TABLE_OBA;
-                refreshFunction = loadRenlakObaData;
-              }
-
-              if (tabelTarget) {
-                // Cek apakah sarana ada di tabel target
-                const { data: existingData, error: findError } = await supabaseClient
-                  .from(tabelTarget)
-                  .select('no, sarana')
-                  .eq('sarana', sarana)
-                  .maybeSingle();
-
-                if (findError) {
-                  const info = document.createElement('p');
-                  info.className = 'text-danger small mt-2 supabase-info';
-                  info.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> Gagal cek data di ${tabelTarget}: ${findError.message}`;
-                  resultArea.appendChild(info);
-                } else if (existingData) {
-                  const { data: updatedRows, error: updateError } = await supabaseClient
-                    .from(tabelTarget)
-                    .update({ tgl_realisasi_pelaksanaan: todayDate, petugas: petugasGabung })
-                    .eq('no', existingData.no)
-                    .select();
-
-                  if (updateError) {
-                    const info = document.createElement('p');
-                    info.className = 'text-danger small mt-2 supabase-info';
-                    info.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> Gagal update ${tabelTarget}: ${updateError.message}`;
-                    resultArea.appendChild(info);
-                  } else if (!updatedRows || updatedRows.length === 0) {
-                    const info = document.createElement('p');
-                    info.className = 'text-warning small mt-2 supabase-info';
-                    info.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> ${tabelTarget}: 0 baris ter-update (periksa RLS).`;
-                    resultArea.appendChild(info);
-                  } else {
-                    const info = document.createElement('p');
-                    info.className = 'text-success small mt-2 supabase-info';
-                    info.innerHTML = `<i class="fas fa-check-circle me-1"></i> ${tabelTarget}: "${sarana}" diperbarui (${todayDate}).`;
-                    resultArea.appendChild(info);
-                    // Refresh tabel sesuai jenis
-                    if (refreshFunction) refreshFunction();
-                  }
-                } else {
-                  const info = document.createElement('p');
-                  info.className = 'text-muted small mt-2 supabase-info';
-                  info.innerHTML = `<i class="fas fa-info-circle me-1"></i> ${tabelTarget}: "${sarana}" tidak ditemukan.`;
-                  resultArea.appendChild(info);
-                }
-              }
-            } catch (err) {
-              console.error('Update error:', err);
-              const info = document.createElement('p');
-              info.className = 'text-warning small mt-2 supabase-info';
-              info.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> Error: ${err.message}`;
-              resultArea.appendChild(info);
+        let nomorUrut = 1;
+        if (!lastError && lastData && lastData.length > 0) {
+          const lastNomor = lastData[0].nomor_inspeksi;
+          if (lastNomor) {
+            const parts = lastNomor.split('.');
+            const lastSeq = parts[parts.length - 1];
+            if (!isNaN(parseInt(lastSeq))) {
+              nomorUrut = parseInt(lastSeq) + 1;
             }
-          } else if (eJenisData === 'lain') {
-            // Jika 'lain', tidak lakukan update ke Supabase, hanya info
-            const info = document.createElement('p');
-            info.className = 'text-muted small mt-2 supabase-info';
-            info.innerHTML = `<i class="fas fa-info-circle me-1"></i> Data disimpan ke Google Sheet saja (tidak diupdate ke Supabase karena jenis data "Lain-lain").`;
-            resultArea.appendChild(info);
+          }
+        }
+        const nomorUrutFormat = String(nomorUrut).padStart(3, '0');
+        const nomorInspeksi = `${tahun}.${bulan}.${eUsaha.value}.${eInspeksi.value}.${eMetode.value}.25B.${nomorUrutFormat}`;
+
+        // Simpan ke generate_nomor
+        const { error: insertError } = await supabaseClient
+          .from(TABLE_INSPEKSI)
+          .insert([{
+            timestamp: eTimestamp,
+            sarana: eJudulBA.value,
+            jenis_usaha: eUsaha.value,
+            jenis_inspeksi: eInspeksi.value,
+            metode_inspeksi: eMetode.value,
+            nomor_inspeksi: nomorInspeksi,
+            petugas: petugasGabung,
+            jenis_data: eJenisData
+          }]);
+
+        if (insertError) {
+          if (insertError.code === '42P01') {
+            throw new Error('Tabel generate_nomor belum dibuat. Silakan buat tabel terlebih dahulu di Supabase.');
+          }
+          throw insertError;
+        }
+
+        // Update renlak (SK/OBA) – sama seperti sebelumnya
+        const sarana = eJudulBA.value.trim();
+        const todayDate = new Date().toISOString().split('T')[0];
+
+        if (sarana && eJenisData !== 'lain') {
+          let tabelTarget = '';
+          let refreshFunction = null;
+
+          if (eJenisData === 'SK') {
+            tabelTarget = TABLE_SK;
+            refreshFunction = loadRenlakData;
+          } else if (eJenisData === 'OBA') {
+            tabelTarget = TABLE_OBA;
+            refreshFunction = loadRenlakObaData;
           }
 
-          // Reset form
-          eJudulBA.value = '';
-          eUsaha.value = '';
-          eInspeksi.value = '';
-          eMetode.value = '';
-          // Reset jenis data ke "Lain-lain" (default)
-          document.getElementById('jenisData').value = 'lain';
-          container.querySelectorAll('select').forEach(sel => sel.value = '');
-          if (container.children.length === 0) tambahBarisPetugas();
+          if (tabelTarget) {
+            const { data: existingData, error: findError } = await supabaseClient
+              .from(tabelTarget)
+              .select('no, sarana')
+              .eq('sarana', sarana)
+              .maybeSingle();
 
-        } else {
-          throw new Error(result.message || 'Gagal menyimpan ke Sheet');
+            if (findError) {
+              const info = document.createElement('p');
+              info.className = 'text-danger small mt-2 supabase-info';
+              info.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> Gagal cek data di ${tabelTarget}: ${findError.message}`;
+              resultArea.appendChild(info);
+            } else if (existingData) {
+              const { data: updatedRows, error: updateError } = await supabaseClient
+                .from(tabelTarget)
+                .update({ tgl_realisasi_pelaksanaan: todayDate, petugas: petugasGabung })
+                .eq('no', existingData.no)
+                .select();
+
+              if (updateError) {
+                const info = document.createElement('p');
+                info.className = 'text-danger small mt-2 supabase-info';
+                info.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> Gagal update ${tabelTarget}: ${updateError.message}`;
+                resultArea.appendChild(info);
+              } else if (!updatedRows || updatedRows.length === 0) {
+                const info = document.createElement('p');
+                info.className = 'text-warning small mt-2 supabase-info';
+                info.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i> ${tabelTarget}: 0 baris ter-update (periksa RLS).`;
+                resultArea.appendChild(info);
+              } else {
+                const info = document.createElement('p');
+                info.className = 'text-success small mt-2 supabase-info';
+                info.innerHTML = `<i class="fas fa-check-circle me-1"></i> ${tabelTarget}: "${sarana}" diperbarui (${todayDate}).`;
+                resultArea.appendChild(info);
+                if (refreshFunction) refreshFunction();
+              }
+            } else {
+              const info = document.createElement('p');
+              info.className = 'text-muted small mt-2 supabase-info';
+              info.innerHTML = `<i class="fas fa-info-circle me-1"></i> ${tabelTarget}: "${sarana}" tidak ditemukan.`;
+              resultArea.appendChild(info);
+            }
+          }
+        } else if (eJenisData === 'lain') {
+          const info = document.createElement('p');
+          info.className = 'text-muted small mt-2 supabase-info';
+          info.innerHTML = `<i class="fas fa-info-circle me-1"></i> Data disimpan ke Supabase (tidak update renlak).`;
+          resultArea.appendChild(info);
         }
+
+        resultArea.className = 'result-box bg-success bg-opacity-10 text-success';
+        resultStatus.innerText = '✓ Data Tersimpan!';
+        resultDetail.innerText = nomorInspeksi;
+
+        eJudulBA.value = '';
+        eUsaha.value = '';
+        eInspeksi.value = '';
+        eMetode.value = '';
+        document.getElementById('jenisData').value = 'lain';
+        container.querySelectorAll('select').forEach(sel => sel.value = '');
+        if (container.children.length === 0) tambahBarisPetugas();
+
       } catch (err) {
         console.error('⚠️ Error submit form:', err);
         resultArea.className = 'result-box bg-danger bg-opacity-10 text-danger';
