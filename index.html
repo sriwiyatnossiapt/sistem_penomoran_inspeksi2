@@ -800,25 +800,7 @@
     }
 
     // === SORTING MANUAL di JavaScript ===
-    allRiwayat = data.sort((a, b) => {
-      // Ubah format DD/MM/YYYY ke Date untuk sorting
-      const parseDate = (str) => {
-        if (!str) return new Date(0); // null dianggap paling lama
-        // Coba format ISO dulu
-        let d = new Date(str);
-        if (!isNaN(d)) return d;
-        // Jika gagal, coba DD/MM/YYYY
-        const parts = str.split(' ')[0].split('/');
-        if (parts.length === 3) {
-          // asumsi DD/MM/YYYY
-          return new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-        }
-        return new Date(0);
-      };
-      const dateA = parseDate(a.timestamp);
-      const dateB = parseDate(b.timestamp);
-      return dateB - dateA; // descending (terbaru di atas)
-    });
+    allRiwayat = data; // sudah terurut dari Supabase
 
     console.log('✅ Data riwayat:', allRiwayat.length, 'baris');
 
@@ -849,7 +831,7 @@
       data.forEach((row, index) => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${index + 1}</td>
+          <td>${row.no ?? '-'}</td>
           <td>${row.timestamp || '-'}</td>
           <td>${row.sarana || '-'}</td>
           <td>${row.jenis_usaha || '-'}</td>
@@ -907,7 +889,7 @@
 
       const headers = ['No', 'Timestamp', 'Sarana', 'Jenis Usaha', 'Jenis Inspeksi', 'Metode Inspeksi', 'Nomor Inspeksi', 'Petugas', 'Jenis Data'];
       const rows = data.map((row, index) => [
-        index + 1,
+        row.no ?? '-',
         row.timestamp || '-',
         row.sarana || '-',
         row.jenis_usaha || '-',
