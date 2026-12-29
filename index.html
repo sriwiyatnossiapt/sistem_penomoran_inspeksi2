@@ -768,6 +768,13 @@
     // ================================================================
     //  LOAD DATA RIWAYAT (generate_nomor)
     // ================================================================
+    function waktu(t) {
+  const s = String(t || '');
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\D+(\d{1,2})[.:](\d{2})(?:[.:](\d{2}))?)?/);
+  if (!m) return Date.parse(s) || 0;
+  const [, hr, bl, th, jam = 0, mnt = 0, dtk = 0] = m;
+  return new Date(th, bl - 1, hr, jam, mnt, dtk).getTime();
+}
   async function loadRiwayatData() {
   const loading = document.getElementById('riwayatLoading');
   const tableWrap = document.getElementById('riwayatTableWrap');
@@ -800,7 +807,7 @@
     }
 
     // === SORTING MANUAL di JavaScript ===
-    allRiwayat = data; // sudah terurut dari Supabase
+  allRiwayat = data.sort((a, b) => waktu(a.timestamp) - waktu(b.timestamp) || a.no - b.no);
 
     console.log('✅ Data riwayat:', allRiwayat.length, 'baris');
 
