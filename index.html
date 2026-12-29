@@ -61,8 +61,10 @@
       <a href="#" class="nav-link active" id="navInput" data-page="form"><i class="fas fa-edit"></i> Input Data</a>
       <a href="#" class="nav-link" id="navRenlak" data-page="renlak"><i class="fas fa-tasks"></i>Renlak DSK 2026</a>
       <a href="#" class="nav-link" id="navRenlakOba" data-page="renlakOba"><i class="fas fa-file-alt"></i>Renlak D OBA 2026</a>
-      <!-- Menu baru: Riwayat Input -->
-      <a href="#" class="nav-link" id="navRiwayat" data-page="riwayat"><i class="fas fa-history"></i> Riwayat Input</a>
+            <a href="#" class="nav-link" id="navRiwayat" data-page="riwayat"><i class="fas fa-history"></i> Riwayat Input</a>
+<a href="#" class="nav-link" data-bs-toggle="modal" data-bs-target="#aboutModal">
+  <i class="fas fa-info-circle"></i> Tentang Aplikasi
+</a>
     </nav>
     <div class="footer-text"><i class="fas fa-shield-alt me-1"></i> v1.0</div>
   </div>
@@ -98,7 +100,7 @@
                   </div>
                   <div class="row mb-3">
                     <div class="col-md-6">
-                      <label for="jenisData" class="form-label">Jenis Data (untuk update renlak)</label>
+                      <label for="jenisData" class="form-label">Jenis Data</label>
                       <select id="jenisData" required class="form-select">
                         <option value="lain" selected>Lain-lain (tidak update renlak)</option>
                         <option value="SK">SK (Suplemen Kesehatan)</option>
@@ -346,18 +348,13 @@
                   <div class="col-md-3">
                     <input type="text" id="filterRiwayatSarana" class="form-control" placeholder="Cari sarana..." oninput="applyRiwayatFilters()">
                   </div>
-                  <div class="col-md-3">
-                    <input type="date" id="filterRiwayatTanggal" class="form-control" onchange="applyRiwayatFilters()">
-                  </div>
+
                   <div class="col-md-2">
                     <button class="btn btn-outline-danger btn-sm w-100" onclick="resetRiwayatFilters()">
                       <i class="fas fa-undo me-1"></i> Reset
                     </button>
                   </div>
-                  <div class="col-md-4 text-end text-muted small">
-                    <i class="fas fa-info-circle me-1"></i> Data dari tabel generate_nomor
-                  </div>
-                </div>
+               </div>
 
                 <div id="riwayatLoading" class="text-center py-4">
                   <div class="spinner-border text-primary" role="status">
@@ -397,6 +394,57 @@
 
     </div>
   </div>
+<!-- Modal Tentang Aplikasi -->
+<div class="modal fade" id="aboutModal" tabindex="-1" aria-labelledby="aboutModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="aboutModalLabel"><i class="fas fa-info-circle me-2"></i>Tentang Aplikasi</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <h5>Sistem Penomoran Inspeksi (SINOM)</h5>
+        <p><strong>Versi:</strong> 1.0.0</p>
+        <p><strong>oleh:</strong> Sri W</p>
+        <p><strong>Tanggal:</strong> 15 Agustus 2026</p>
+        <hr>
+        <p class="text-muted">
+          Aplikasi ini digunakan untuk pengambilan nomor  berita acara/form inspeksi dan autoupdate capaian pemeriksaan di daftar sarana renlak.
+          Kecepatan penyajian data < 200 milidetik untuk loading dan <10 milidetik untuk filter.  data dapat diekspor ke Excel
+        </p>
+        <p class="text-muted small">
+         
+        </p>
+        <hr>
+        <p class="text-muted small">
+          &copy; 2026 -user hanya khusus petugas BPOM.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Konfirmasi Sarana Tidak Ditemukan -->
+<div class="modal fade" id="konfirmasiSaranaModal" tabindex="-1" aria-labelledby="konfirmasiSaranaModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="konfirmasiSaranaModalLabel"><i class="fas fa-exclamation-triangle text-warning me-2"></i>Sarana Tidak Ditemukan</h5>
+      </div>
+      <div class="modal-body">
+        <p id="konfirmasiSaranaText" class="mb-0"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" id="btnKembaliSarana">Kembali</button>
+        <button type="button" class="btn btn-outline-secondary" id="btnKeRenlak">Ke Renlak</button>
+        <button type="button" class="btn btn-primary" id="btnLanjutkanGenerate">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+</div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
   <script>
@@ -768,14 +816,8 @@
     // ================================================================
     //  LOAD DATA RIWAYAT (generate_nomor)
     // ================================================================
-    function waktu(t) {
-  const s = String(t || '');
-  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\D+(\d{1,2})[.:](\d{2})(?:[.:](\d{2}))?)?/);
-  if (!m) return Date.parse(s) || 0;
-  const [, hr, bl, th, jam = 0, mnt = 0, dtk = 0] = m;
-  return new Date(th, bl - 1, hr, jam, mnt, dtk).getTime();
-}
-  async function loadRiwayatData() {
+    // ================================================================
+async function loadRiwayatData() {
   const loading = document.getElementById('riwayatLoading');
   const tableWrap = document.getElementById('riwayatTableWrap');
   const emptyMsg = document.getElementById('riwayatEmpty');
@@ -788,7 +830,7 @@
     const { data, error } = await supabaseClient
       .from(TABLE_INSPEKSI)
       .select('*')
-      .order('no', { ascending: false });
+      .order('timestamp', { ascending: true }); // ← urutkan berdasarkan timestamp
 
     if (error) {
       console.warn('Supabase error (riwayat):', error.message);
@@ -806,10 +848,9 @@
       return;
     }
 
-    // === SORTING MANUAL di JavaScript ===
-  allRiwayat = data.sort((a, b) => waktu(a.timestamp) - waktu(b.timestamp) || a.no - b.no);
-
-    console.log('✅ Data riwayat:', allRiwayat.length, 'baris');
+    // ✅ Langsung assign, tanpa sorting manual
+    allRiwayat = data;
+    console.log('✅ Data riwayat (terurut):', allRiwayat.map(r => r.timestamp));
 
     renderRiwayatTable(allRiwayat);
     loading.style.display = 'none';
@@ -823,8 +864,6 @@
     emptyMsg.style.display = 'block';
   }
 }
-
-  // ================================================================
     //  RENDER TABEL RIWAYAT
     // ================================================================
     function renderRiwayatTable(data) {
@@ -838,7 +877,7 @@
       data.forEach((row, index) => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${row.no ?? '-'}</td>
+          <td>${index + 1}</td>
           <td>${row.timestamp || '-'}</td>
           <td>${row.sarana || '-'}</td>
           <td>${row.jenis_usaha || '-'}</td>
@@ -857,33 +896,25 @@
     // ================================================================
     //  FILTER RIWAYAT
     // ================================================================
-    function applyRiwayatFilters() {
-      const filterSarana = document.getElementById('filterRiwayatSarana').value.toLowerCase().trim();
-      const filterTanggal = document.getElementById('filterRiwayatTanggal').value;
+ // ================================================================
+//  FILTER RIWAYAT
+// ================================================================
+function applyRiwayatFilters() {
+  const filterSarana = document.getElementById('filterRiwayatSarana').value.toLowerCase().trim();
 
-      let filtered = allRiwayat;
+  let filtered = allRiwayat;
 
-      if (filterSarana) {
-        filtered = filtered.filter(row => (row.sarana || '').toLowerCase().includes(filterSarana));
-      }
-      if (filterTanggal) {
-        filtered = filtered.filter(row => {
-          if (!row.timestamp) return false;
-          // timestamp format "DD/MM/YYYY HH:mm" atau "YYYY-MM-DDTHH:mm"
-          const datePart = row.timestamp.split(' ')[0] || row.timestamp.split('T')[0];
-          return datePart === filterTanggal;
-        });
-      }
+  if (filterSarana) {
+    filtered = filtered.filter(row => (row.sarana || '').toLowerCase().includes(filterSarana));
+  }
 
-      renderRiwayatTable(filtered);
-    }
+  renderRiwayatTable(filtered);
+}
 
-    function resetRiwayatFilters() {
-      document.getElementById('filterRiwayatSarana').value = '';
-      document.getElementById('filterRiwayatTanggal').value = '';
-      applyRiwayatFilters();
-    }
-
+function resetRiwayatFilters() {
+  document.getElementById('filterRiwayatSarana').value = '';
+  applyRiwayatFilters();
+}
     // ================================================================
     //  EXPORT RIWAYAT EXCEL
     // ================================================================
@@ -896,7 +927,7 @@
 
       const headers = ['No', 'Timestamp', 'Sarana', 'Jenis Usaha', 'Jenis Inspeksi', 'Metode Inspeksi', 'Nomor Inspeksi', 'Petugas', 'Jenis Data'];
       const rows = data.map((row, index) => [
-        row.no ?? '-',
+        index + 1,
         row.timestamp || '-',
         row.sarana || '-',
         row.jenis_usaha || '-',
@@ -1050,7 +1081,7 @@
     // ================================================================
     //  FORM SUBMIT (perbaiki nama tabel)
     // ================================================================
-    const DAFTAR_PETUGAS = ['Leni Maryati','Insan Nurul Padjar','Mila Nur Mauludiawati','Fitria Puspawati','Desy Yudiawati','Sufiati','Vinnie','Lusiea','Wenny Warastuti','Nurlaila','Inayah','Santi Nurhayati','Rizqie Noor A','Yanti','Dwi Arun','Ratna Kumalasari','Mimin Siti Aminah','Sari Puspita Dewi','Sri Wiyatno','Aryo Budhi S','Resa Ansi R','Dinny','Evie Prihanita','Euis Sridaryati','Elin','Auliya','Sofy','Sinta'];
+    const DAFTAR_PETUGAS = ['Leni Maryati','Insan Nurul Padjar','Mila Nur Mauludiawati','Fitria Puspawati','Desy Yudiawati','Sufiati','Indhah Fatmawati','Lusiea','Wenny Warastuti','Nurlaila','Inayah','Santi Nurhayati','Rizqie Noor A','Yanti','Dwi Arun','Ratna Kumalasari','Mimin Siti Aminah','Sari Puspita Dewi','Sri Wiyatno','Aryo Budhi S','Resa Ansi R','Dinny','Evie Prihanita','Euis Sridaryati','Elin','Auliya','Sofy','Sinta','Wiwiet'];
     const container = document.getElementById('petugas-container');
     const tambahBtn = document.getElementById('tambahPetugasBtn');
 
@@ -1093,6 +1124,52 @@
     tambahBarisPetugas();
     tambahBtn.addEventListener('click', function() { tambahBarisPetugas(); });
 
+    function normalizeSarana(str) {
+      return str.trim().replace(/\s+/g, ' ');
+    }
+
+    function tampilkanKonfirmasiSarana(pesan) {
+      return new Promise((resolve) => {
+        const modalEl = document.getElementById('konfirmasiSaranaModal');
+        document.getElementById('konfirmasiSaranaText').innerText = pesan;
+        const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+        const btnLanjutkan = document.getElementById('btnLanjutkanGenerate');
+        const btnKeRenlak = document.getElementById('btnKeRenlak');
+        const btnKembali = document.getElementById('btnKembaliSarana');
+
+        function bersihkanListener() {
+          btnLanjutkan.removeEventListener('click', onLanjutkan);
+          btnKeRenlak.removeEventListener('click', onKeRenlak);
+          btnKembali.removeEventListener('click', onKembali);
+        }
+
+        function onLanjutkan() {
+          bersihkanListener();
+          modalInstance.hide();
+          resolve('lanjutkan');
+        }
+
+        function onKeRenlak() {
+          bersihkanListener();
+          modalInstance.hide();
+          resolve('renlak');
+        }
+
+        function onKembali() {
+          bersihkanListener();
+          modalInstance.hide();
+          resolve('kembali');
+        }
+
+        btnLanjutkan.addEventListener('click', onLanjutkan);
+        btnKeRenlak.addEventListener('click', onKeRenlak);
+        btnKembali.addEventListener('click', onKembali);
+
+        modalInstance.show();
+      });
+    }
+
     async function submitForm(e) {
       e.preventDefault();
       updateTimestamp();
@@ -1120,12 +1197,62 @@
       const eInspeksi = document.getElementById('jenisInspeksi');
       const eMetode = document.getElementById('metodeInspeksi');
       const eJudulBA = document.getElementById('judulBeritaAcara');
-      const eTimestamp = document.getElementById('timestampInput').value;
+      const now = new Date();
+      const eTimestamp = now.toISOString().replace('T', ' ').slice(0, 19);
       const eJenisData = document.getElementById('jenisData').value;
 
       const existingInfo = resultArea.querySelectorAll('.supabase-info');
       existingInfo.forEach(el => el.remove());
       resultArea.classList.remove('d-none');
+
+      // Cek dulu apakah sarana terdaftar di renlak SEBELUM generate nomor
+      const sarana = normalizeSarana(eJudulBA.value);
+      let tabelTarget = '';
+      let refreshFunction = null;
+      let existingData = null;
+      let findError = null;
+
+      if (sarana && eJenisData !== 'lain') {
+        if (eJenisData === 'SK') {
+          tabelTarget = TABLE_SK;
+          refreshFunction = loadRenlakData;
+        } else if (eJenisData === 'OBA') {
+          tabelTarget = TABLE_OBA;
+          refreshFunction = loadRenlakObaData;
+        }
+
+        if (tabelTarget) {
+          const cekHasil = await supabaseClient
+            .from(tabelTarget)
+            .select('no, sarana')
+            .ilike('sarana', sarana)
+            .maybeSingle();
+
+          existingData = cekHasil.data;
+          findError = cekHasil.error;
+
+          if (!findError && !existingData) {
+            const pilihan = await tampilkanKonfirmasiSarana(`Sarana "${sarana}" tidak ada di renlak. pastikan nama sarana sama.buka renlak dan klik 2x nama sarana. Jika memang tidak terdaftar di renlak apakah mau tetap mengenerate nomor?`);
+            if (pilihan === 'renlak') {
+              btn.disabled = false;
+              btn.innerHTML = '<i class="fas fa-save me-2"></i>Generate & Simpan Nomor';
+              resultArea.classList.add('d-none');
+              if (eJenisData === 'SK') {
+                showPage('renlak');
+              } else if (eJenisData === 'OBA') {
+                showPage('renlakOba');
+              }
+              return;
+            } else if (pilihan === 'kembali') {
+              btn.disabled = false;
+              btn.innerHTML = '<i class="fas fa-save me-2"></i>Generate & Simpan Nomor';
+              resultArea.classList.add('d-none');
+              eJudulBA.focus();
+              return;
+            }
+          }
+        }
+      }
 
       try {
         // Generate nomor inspeksi
@@ -1174,29 +1301,11 @@
           throw insertError;
         }
 
-        // Update renlak (SK/OBA) – sama seperti sebelumnya
-        const sarana = eJudulBA.value.trim();
+        // Update renlak (SK/OBA) – menggunakan hasil cek sarana di awal
         const todayDate = new Date().toISOString().split('T')[0];
 
         if (sarana && eJenisData !== 'lain') {
-          let tabelTarget = '';
-          let refreshFunction = null;
-
-          if (eJenisData === 'SK') {
-            tabelTarget = TABLE_SK;
-            refreshFunction = loadRenlakData;
-          } else if (eJenisData === 'OBA') {
-            tabelTarget = TABLE_OBA;
-            refreshFunction = loadRenlakObaData;
-          }
-
           if (tabelTarget) {
-            const { data: existingData, error: findError } = await supabaseClient
-              .from(tabelTarget)
-              .select('no, sarana')
-              .eq('sarana', sarana)
-              .maybeSingle();
-
             if (findError) {
               const info = document.createElement('p');
               info.className = 'text-danger small mt-2 supabase-info';
@@ -1243,6 +1352,7 @@
         resultArea.className = 'result-box bg-success bg-opacity-10 text-success';
         resultStatus.innerText = '✓ Data Tersimpan!';
         resultDetail.innerText = nomorInspeksi;
+        resultArea.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
         eJudulBA.value = '';
         eUsaha.value = '';
